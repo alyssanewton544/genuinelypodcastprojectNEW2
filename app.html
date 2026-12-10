@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A five-round doodle guessing game from genuinely.">
+  <title>Guess the Doodle | genuinely</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Inter:wght@400;500;600;700&family=Noto+Serif+Display:wdth,wght@62.5,500;62.5,600;62.5,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cocoa: #4a3b30;
+      --cream: #f5f1e8;
+      --chestnut: #8a5e48;
+      --olive: #7a8068;
+      --blush: #d7a58d;
+      --paper: #fffdf8;
+      --ink: #332b25;
+      --muted: #74695e;
+      --line: #e6ddd0;
+      --success: #60724e;
+      --error: #a05245;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 2rem 1rem; display: grid; place-items: center; color: var(--ink); background: var(--cream); font-family: Inter, Arial, sans-serif; line-height: 1.6; }
+    button { font: inherit; }
+    .game-shell { width: min(780px, 100%); padding: clamp(1.35rem, 5vw, 3rem); border: 1px solid var(--line); background: var(--paper); box-shadow: 0 24px 70px rgba(74, 59, 48, .12); }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+    .wordmark { color: var(--cocoa); font-family: "Noto Serif Display", Georgia, serif; font-size: 1.55rem; letter-spacing: -.06em; text-decoration: none; }
+    .wordmark span { color: var(--blush); }
+    .back-link { color: var(--chestnut); font-size: .82rem; font-weight: 700; text-decoration: none; }
+    .kicker { margin: 0 0 .65rem; color: var(--olive); font-size: .72rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+    h1, h2 { color: var(--cocoa); font-family: "Noto Serif Display", Georgia, serif; font-weight: 600; letter-spacing: -.045em; }
+    h1 { margin: 0; font-size: clamp(2.8rem, 8vw, 4.7rem); line-height: 1; }
+    h1 em { color: var(--chestnut); font-weight: 500; }
+    .intro { max-width: 560px; margin: 1rem 0 1.7rem; color: var(--muted); }
+    .start-panel { padding: 1.5rem; border: 1px solid var(--line); background: #faf7f0; text-align: center; }
+    .start-panel p { max-width: 460px; margin: 0 auto 1.1rem; color: var(--muted); }
+    .score-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; margin: 1.4rem 0 1rem; }
+    .score-card { padding: .85rem 1rem; border: 1px solid var(--line); background: #fff; }
+    .score-card:last-child { text-align: right; }
+    .score-name { display: block; color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .score-value { display: block; color: var(--cocoa); font-family: "Noto Serif Display", Georgia, serif; font-size: 1.75rem; line-height: 1.2; }
+    .round-pill { padding: .45rem .75rem; border-radius: 99px; color: var(--cocoa); background: var(--cream); font-size: .76rem; font-weight: 700; white-space: nowrap; }
+    .progress-track { height: 6px; overflow: hidden; border-radius: 99px; background: #eee7db; }
+    .progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--olive); transition: width .25s ease; }
+    .doodle-card { margin-top: 1.2rem; padding: .85rem; border: 1px solid var(--line); background: #faf7f0; }
+    canvas { display: block; width: 100%; height: auto; min-height: 210px; background-color: #fffdf8; background-image: radial-gradient(rgba(138, 94, 72, .12) .7px, transparent .7px); background-size: 15px 15px; }
+    .question { margin: 1.2rem 0 .75rem; color: var(--cocoa); font-family: "Noto Serif Display", Georgia, serif; font-size: 1.45rem; }
+    .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; }
+    .choice { min-height: 54px; padding: .75rem .8rem; border: 1px solid #d8cbbc; border-radius: 3px; color: var(--cocoa); background: #fff; font-size: .9rem; font-weight: 600; cursor: pointer; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
+    .choice:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--chestnut); background: #fcf8f1; }
+    .choice:focus-visible, .action-button:focus-visible, .back-link:focus-visible { outline: 3px solid var(--blush); outline-offset: 3px; }
+    .choice:disabled { cursor: default; }
+    .choice.correct { border-color: var(--success); color: var(--success); background: #f0f3eb; }
+    .choice.incorrect { border-color: var(--error); color: var(--error); background: #fbefed; }
+    .feedback { min-height: 3rem; margin: 1rem 0 .3rem; color: var(--muted); }
+    .feedback.good { color: var(--success); font-weight: 700; }
+    .feedback.bad { color: var(--error); font-weight: 700; }
+    .feedback.final { color: var(--cocoa); font-family: "Noto Serif Display", Georgia, serif; font-size: 1.25rem; font-weight: 600; }
+    .action-row { display: flex; justify-content: center; margin-top: .7rem; }
+    .action-button { border: 1px solid var(--cocoa); border-radius: 99px; padding: .8rem 1.25rem; color: var(--paper); background: var(--cocoa); font-size: .86rem; font-weight: 700; cursor: pointer; transition: background .15s ease, transform .15s ease; }
+    .action-button:hover { transform: translateY(-1px); background: var(--chestnut); }
+    .hidden { display: none !important; }
+    .game-note { margin: 1.2rem 0 0; color: var(--muted); font-size: .76rem; text-align: center; }
+    @media (max-width: 560px) {
+      body { padding: 1rem .65rem; }
+      .topline { align-items: flex-start; flex-direction: column; gap: .3rem; margin-bottom: 1.5rem; }
+      .score-row { gap: .5rem; }
+      .score-card { padding: .7rem; }
+      .round-pill { padding: .4rem .55rem; font-size: .68rem; }
+      .choices { grid-template-columns: 1fr; }
+      .choice { min-height: 48px; }
+      canvas { min-height: 170px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <div class="topline">
+      <a class="wordmark" href="fromscratch.html">genuinely<span>.</span></a>
+      <a class="back-link" href="fromscratch.html">← Back to the show</a>
+    </div>
+
+    <p class="kicker">A five-round mini game</p>
+    <h1>Guess the <em>doodle</em></h1>
+    <p class="intro">A mystery sketch, three possible answers, and five chances to beat the computer. Guess correctly to win the round. Guess wrong and the computer takes it.</p>
+
+    <section class="start-panel" id="start-screen" aria-label="Start the game">
+      <p>Ready to play? The game has five rounds. Each round shows one doodle and three possible answers.</p>
+      <button class="action-button" id="start-button" type="button">Start game →</button>
+    </section>
+
+    <section id="game-play" class="hidden" aria-label="Doodle guessing game">
+      <section aria-label="Score and round progress">
+        <div class="score-row">
+          <div class="score-card"><span class="score-name">You</span><span class="score-value" id="player-score">0</span></div>
+          <span class="round-pill" id="round-label">Round 1 of 5</span>
+          <div class="score-card"><span class="score-name">Computer</span><span class="score-value" id="computer-score">0</span></div>
+        </div>
+        <div class="progress-track" role="progressbar" aria-label="Game progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </section>
+
+      <div class="doodle-card">
+        <canvas id="doodle-canvas" width="480" height="300" role="img" aria-label="A mystery doodle to identify"></canvas>
+      </div>
+
+      <h2 class="question" id="question">What do you think it is?</h2>
+      <div class="choices" id="choices" aria-label="Choose one of three answers"></div>
+      <p class="feedback" id="feedback" aria-live="polite">Pick the answer you think matches the doodle.</p>
+      <div class="action-row">
+        <button class="action-button hidden" id="next-button" type="button">Next doodle →</button>
+        <button class="action-button hidden" id="play-again-button" type="button">Play again ↻</button>
+      </div>
+      <p class="game-note">The computer gets the round whenever your guess is wrong.</p>
+    </section>
+  </main>
+
+  <script>
+    const TOTAL_ROUNDS = 5;
+    const canvas = document.querySelector("#doodle-canvas");
+    const ctx = canvas.getContext("2d");
+    const choicesBox = document.querySelector("#choices");
+    const feedback = document.querySelector("#feedback");
+    const roundLabel = document.querySelector("#round-label");
+    const progressBar = document.querySelector(".progress-track");
+    const progressFill = document.querySelector("#progress-fill");
+    const startScreen = document.querySelector("#start-screen");
+    const gamePlay = document.querySelector("#game-play");
+    const startButton = document.querySelector("#start-button");
+    const nextButton = document.querySelector("#next-button");
+    const playAgainButton = document.querySelector("#play-again-button");
+
+    const doodles = [
+      { name: "sun", draw: drawSun },
+      { name: "flower", draw: drawFlower },
+      { name: "house", draw: drawHouse },
+      { name: "cat", draw: drawCat },
+      { name: "fish", draw: drawFish },
+      { name: "mug", draw: drawMug },
+      { name: "apple", draw: drawApple },
+      { name: "umbrella", draw: drawUmbrella },
+      { name: "star", draw: drawStar },
+      { name: "heart", draw: drawHeart }
+    ];
+
+    let roundNumber = 0;
+    let playerScore = 0;
+    let computerScore = 0;
+    let currentDoodle = null;
+    let remainingDoodles = [];
+
+    function shuffle(items) {
+      const shuffled = [...items];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    function startGame() {
+      roundNumber = 0;
+      playerScore = 0;
+      computerScore = 0;
+      remainingDoodles = shuffle(doodles);
+      startScreen.classList.add("hidden");
+      gamePlay.classList.remove("hidden");
+      document.querySelector("#player-score").textContent = playerScore;
+      document.querySelector("#computer-score").textContent = computerScore;
+      playAgainButton.classList.add("hidden");
+      nextButton.classList.add("hidden");
+      nextRound();
+    }
+
+    function nextRound() {
+      roundNumber += 1;
+      currentDoodle = remainingDoodles.pop();
+      roundLabel.textContent = `Round ${roundNumber} of ${TOTAL_ROUNDS}`;
+      progressBar.setAttribute("aria-valuenow", String(roundNumber - 1));
+      progressFill.style.width = `${((roundNumber - 1) / TOTAL_ROUNDS) * 100}%`;
+      feedback.className = "feedback";
+      feedback.textContent = "Pick the answer you think matches the doodle.";
+      nextButton.classList.add("hidden");
+      drawDoodle(currentDoodle);
+      showChoices(currentDoodle);
+    }
+
+    function showChoices(correctDoodle) {
+      const wrongAnswers = shuffle(doodles.filter((doodle) => doodle.name !== correctDoodle.name)).slice(0, 2);
+      const options = shuffle([correctDoodle, ...wrongAnswers]);
+      choicesBox.replaceChildren();
+
+      options.forEach((option) => {
+        const button = document.createElement("button");
+        button.className = "choice";
+        button.type = "button";
+        button.textContent = capitalize(option.name);
+        button.addEventListener("click", () => chooseAnswer(button, option));
+        choicesBox.appendChild(button);
+      });
+    }
+
+    function chooseAnswer(selectedButton, selectedDoodle) {
+      const buttons = [...choicesBox.querySelectorAll("button")];
+      buttons.forEach((button) => { button.disabled = true; });
+
+      if (selectedDoodle.name === currentDoodle.name) {
+        playerScore += 1;
+        selectedButton.classList.add("correct");
+        feedback.className = "feedback good";
+        feedback.textContent = `You got it! The doodle is a ${currentDoodle.name}. You win this round.`;
+      } else {
+        computerScore += 1;
+        selectedButton.classList.add("incorrect");
+        const correctButton = buttons.find((button) => button.textContent.toLowerCase() === currentDoodle.name);
+        if (correctButton) correctButton.classList.add("correct");
+        feedback.className = "feedback bad";
+        feedback.textContent = `The computer wins this round. It was a ${currentDoodle.name}.`;
+      }
+
+      document.querySelector("#player-score").textContent = playerScore;
+      document.querySelector("#computer-score").textContent = computerScore;
+      progressBar.setAttribute("aria-valuenow", String(roundNumber));
+      progressFill.style.width = `${(roundNumber / TOTAL_ROUNDS) * 100}%`;
+
+      if (roundNumber === TOTAL_ROUNDS) {
+        finishGame();
+      } else {
+        nextButton.classList.remove("hidden");
+      }
+    }
+
+    function finishGame() {
+      roundLabel.textContent = "Game over";
+      feedback.className = "feedback final";
+      if (playerScore > computerScore) {
+        feedback.textContent = `You win! Final score: ${playerScore} to ${computerScore}.`;
+      } else if (computerScore > playerScore) {
+        feedback.textContent = `The computer wins! Final score: ${computerScore} to ${playerScore}.`;
+      } else {
+        feedback.textContent = `It's a tie! Final score: ${playerScore} to ${computerScore}.`;
+      }
+      playAgainButton.classList.remove("hidden");
+    }
+
+    function capitalize(word) {
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    }
+
+    function drawDoodle(doodle) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((Math.random() - 0.5) * 0.12);
+      ctx.translate(-canvas.width / 2, -canvas.height / 2);
+      ctx.strokeStyle = "#4a3b30";
+      ctx.fillStyle = "#d7a58d";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      doodle.draw();
+      ctx.restore();
+    }
+
+    function drawSun() {
+      ctx.beginPath();
+      ctx.arc(240, 150, 49, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const angle = (Math.PI * 2 * i) / 12;
+        const inner = 66;
+        const outer = 91;
+        ctx.beginPath();
+        ctx.moveTo(240 + Math.cos(angle) * inner, 150 + Math.sin(angle) * inner);
+        ctx.lineTo(240 + Math.cos(angle) * outer, 150 + Math.sin(angle) * outer);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(224, 145, 3, 0, Math.PI * 2);
+      ctx.arc(256, 145, 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#4a3b30";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(240, 150, 20, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    }
+
+    function drawFlower() {
+      ctx.beginPath();
+      ctx.moveTo(240, 165);
+      ctx.bezierCurveTo(230, 205, 252, 230, 238, 266);
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI * 2 * i) / 6;
+        ctx.beginPath();
+        ctx.ellipse(240 + Math.cos(angle) * 34, 112 + Math.sin(angle) * 34, 20, 27, angle, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(240, 112, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(219, 218, 12, 25, -0.9, 0, Math.PI * 2);
+      ctx.ellipse(258, 238, 12, 24, 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawHouse() {
+      ctx.beginPath();
+      ctx.moveTo(145, 148); ctx.lineTo(240, 73); ctx.lineTo(336, 148);
+      ctx.moveTo(163, 140); ctx.lineTo(163, 250); ctx.lineTo(317, 250); ctx.lineTo(317, 140);
+      ctx.stroke();
+      ctx.strokeRect(215, 182, 50, 68);
+      ctx.strokeRect(178, 160, 27, 28);
+      ctx.strokeRect(275, 160, 27, 28);
+      ctx.beginPath(); ctx.arc(254, 216, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawCat() {
+      ctx.beginPath();
+      ctx.moveTo(179, 115); ctx.lineTo(170, 67); ctx.lineTo(213, 91);
+      ctx.quadraticCurveTo(240, 80, 267, 91); ctx.lineTo(310, 67); ctx.lineTo(301, 115);
+      ctx.bezierCurveTo(322, 192, 286, 231, 240, 231); ctx.bezierCurveTo(194, 231, 158, 192, 179, 115);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(214, 151, 4, 0, Math.PI * 2); ctx.arc(266, 151, 4, 0, Math.PI * 2); ctx.fillStyle = "#4a3b30"; ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(233, 174); ctx.lineTo(247, 174); ctx.lineTo(240, 182); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(240, 182); ctx.quadraticCurveTo(229, 195, 220, 183); ctx.moveTo(240, 182); ctx.quadraticCurveTo(251, 195, 260, 183);
+      ctx.moveTo(178, 177); ctx.lineTo(133, 168); ctx.moveTo(180, 190); ctx.lineTo(137, 195);
+      ctx.moveTo(302, 177); ctx.lineTo(347, 168); ctx.moveTo(300, 190); ctx.lineTo(343, 195); ctx.stroke();
+    }
+
+    function drawFish() {
+      ctx.beginPath();
+      ctx.ellipse(225, 154, 77, 48, -0.04, 0, Math.PI * 2);
+      ctx.moveTo(299, 154); ctx.lineTo(350, 111); ctx.lineTo(350, 197); ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(187, 143, 4, 0, Math.PI * 2); ctx.fillStyle = "#4a3b30"; ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(270, 119); ctx.quadraticCurveTo(245, 154, 270, 188);
+      ctx.moveTo(170, 166); ctx.quadraticCurveTo(188, 184, 208, 188); ctx.stroke();
+    }
+
+    function drawMug() {
+      ctx.beginPath();
+      ctx.moveTo(169, 119); ctx.lineTo(169, 226); ctx.quadraticCurveTo(169, 244, 187, 244);
+      ctx.lineTo(281, 244); ctx.quadraticCurveTo(299, 244, 299, 226); ctx.lineTo(299, 119); ctx.closePath();
+      ctx.moveTo(299, 142); ctx.lineTo(326, 142); ctx.quadraticCurveTo(355, 142, 355, 174); ctx.quadraticCurveTo(355, 206, 326, 206); ctx.lineTo(299, 206);
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(194, 104); ctx.bezierCurveTo(177, 85, 207, 79, 194, 60);
+      ctx.moveTo(239, 104); ctx.bezierCurveTo(222, 85, 252, 79, 239, 60);
+      ctx.moveTo(278, 104); ctx.bezierCurveTo(261, 85, 291, 79, 278, 60); ctx.stroke();
+    }
+
+    function drawApple() {
+      ctx.beginPath();
+      ctx.moveTo(240, 119);
+      ctx.bezierCurveTo(216, 93, 170, 108, 167, 158);
+      ctx.bezierCurveTo(163, 212, 198, 244, 221, 238);
+      ctx.quadraticCurveTo(240, 232, 258, 238);
+      ctx.bezierCurveTo(286, 246, 317, 210, 313, 158);
+      ctx.bezierCurveTo(309, 109, 265, 94, 240, 119);
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(240, 119); ctx.bezierCurveTo(238, 98, 247, 82, 260, 72); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(270, 83, 22, 10, -0.45, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    function drawUmbrella() {
+      ctx.beginPath();
+      ctx.moveTo(135, 164);
+      ctx.bezierCurveTo(160, 87, 211, 67, 240, 68);
+      ctx.bezierCurveTo(280, 68, 324, 101, 345, 164);
+      ctx.quadraticCurveTo(322, 183, 300, 163);
+      ctx.quadraticCurveTo(278, 184, 256, 163);
+      ctx.quadraticCurveTo(234, 184, 212, 163);
+      ctx.quadraticCurveTo(180, 184, 157, 163);
+      ctx.lineTo(135, 164); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(240, 69); ctx.lineTo(240, 231);
+      ctx.bezierCurveTo(240, 263, 286, 266, 286, 233); ctx.stroke();
+    }
+
+    function drawStar() {
+      const points = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+        const radius = i % 2 === 0 ? 90 : 40;
+        points.push({ x: 240 + Math.cos(angle) * radius, y: 150 + Math.sin(angle) * radius });
+      }
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(218, 148, 3, 0, Math.PI * 2); ctx.arc(260, 148, 3, 0, Math.PI * 2); ctx.fillStyle = "#4a3b30"; ctx.fill();
+      ctx.beginPath(); ctx.arc(240, 158, 14, 0.2, Math.PI - 0.2); ctx.stroke();
+    }
+
+    function drawHeart() {
+      ctx.beginPath();
+      ctx.moveTo(240, 236);
+      ctx.bezierCurveTo(220, 214, 130, 157, 160, 104);
+      ctx.bezierCurveTo(183, 63, 226, 84, 240, 112);
+      ctx.bezierCurveTo(258, 79, 301, 68, 323, 105);
+      ctx.bezierCurveTo(354, 157, 263, 218, 240, 236);
+      ctx.stroke();
+    }
+
+    startButton.addEventListener("click", startGame);
+    nextButton.addEventListener("click", nextRound);
+    playAgainButton.addEventListener("click", startGame);
+  </script>
+</body>
+</html>
